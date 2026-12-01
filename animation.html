@@ -385,7 +385,7 @@
 
   <div class="rotate-prompt" id="rotatePrompt" aria-live="polite">
     <div class="rotate-icon">📱↻</div>
-    <div class="rotate-heading">Rotate Your Phone</div>
+    <div class="rotate-heading">Rotate Your Phone Or Use Desk Site</div>
     <div class="rotate-subtext">Please turn your phone sideways (landscape) for the full desktop experience.</div>
   </div>
 
@@ -405,14 +405,14 @@
         <span>📷 Try your own photo</span>
       </label>
       <input type="file" id="customPhotoInput" accept="image/*" />
-      <div class="custom-photo-status" id="customPhotoStatus">I don't have any image of yours; I got this one for the display animation from your friend, but I won't say the name.</div>
+      <div class="custom-photo-status" id="customPhotoStatus">I don't have any image of yours; I got this one from your friend</div>
     </div>
   </div>
 
   <div class="no-tease-modal" id="noTeaseModal" role="dialog" aria-modal="true">
     <div class="no-tease-box">
       <button type="button" class="no-tease-close" id="closeNoTeaseBtn" aria-label="Close popup">&times;</button>
-      <div class="no-tease-text">na na kortacot kn ceri, life e firts time banailam. Dekh ektuu</div>
+      <div class="no-tease-text">na na kortacot kn ceri, life e first time banailam. Dekh ektuu</div>
     </div>
   </div>
 
@@ -421,7 +421,7 @@
   <script>
     const PORTRAIT_SRC = "rojoni.png";
     const STORY_PAGE_URL = "story.html";
-    const DEFAULT_PORTRAIT_NOTE = "I don't have any image of yours; I got this one for the display animation from your friend, but I won't say the name.";
+    const DEFAULT_PORTRAIT_NOTE = "I don't have any image of yours; I got this one from your friend";
 
     const PORTRAIT_SETTINGS = {
       face: { x: 0.50, y: 0.42, w: 0.18, h: 0.28 },
@@ -464,6 +464,8 @@
       let cardShown = false;
       let launchingStory = false;
       let noAttempts = 0;
+      let wasLandscape = window.innerWidth > window.innerHeight;
+      let wasSmallScreen = window.innerWidth <= 920;
 
       const mouse = { x: 0, y: 0, sx: 0, sy: 0, active: false, presence: 0 };
       const ripples = [];
@@ -489,6 +491,16 @@
       const isTouchDevice = () =>
         window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
+      function replayRevealAnimation() {
+        if (launchingStory) return;
+        startTime = performance.now();
+        cardShown = false;
+        mouse.active = false;
+        mouse.presence = 0;
+        ripples.length = 0;
+        magicCard.classList.remove("show", "hide");
+      }
+
       function build() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const W = window.innerWidth, H = window.innerHeight;
@@ -505,14 +517,16 @@
           ? stage.h * (imgAspect > 1 ? 0.94 : 1.02)
           : Math.min(stage.h * 0.72, (stage.w * 0.9) / imgAspect);
 
-        rows = clamp(Math.round(portraitH / CHAR_SIZE), 44, 125);
+        const maxRows = W <= 920 ? 92 : 125;
+        const charSize = isMobileLandscape() ? 8.2 : CHAR_SIZE;
+        rows = clamp(Math.round(portraitH / charSize), 44, maxRows);
         cols = Math.round((rows * imgAspect) / CHAR_ASPECT);
         cellH = portraitH / rows;
         cellW = cellH * CHAR_ASPECT;
 
         let targetCenterX;
         if (isMobileLandscape()) {
-          targetCenterX = stage.w * 0.31;
+          targetCenterX = stage.w * 0.30;
         } else if (W > 680) {
           targetCenterX = stage.w * 0.36;
         } else {
@@ -835,8 +849,8 @@
         bloomCtx.drawImage(canvas, 0, 0, bw, bh);
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha = 0.52;
-        ctx.filter = "blur(5px)";
+        ctx.globalAlpha = W <= 920 ? 0.24 : 0.52;
+        ctx.filter = W <= 920 ? "blur(2.5px)" : "blur(5px)";
         ctx.drawImage(bloomCnv, 0, 0, W, H);
         ctx.restore();
       }
@@ -1053,14 +1067,28 @@
         ripples.push({ x: e.clientX, y: e.clientY, t: (performance.now() - startTime) / 1000 });
       });
 
-      window.addEventListener("resize", () => {
+      function handleViewportChange(fromOrientationEvent) {
+        const nowLandscape = window.innerWidth > window.innerHeight;
+        const nowSmall = window.innerWidth <= 920;
+        const flippedOrientation = nowLandscape !== wasLandscape;
+        wasLandscape = nowLandscape;
+        wasSmallScreen = nowSmall;
+
         build();
+
+        if ((fromOrientationEvent || flippedOrientation) && nowSmall && nowLandscape) {
+          replayRevealAnimation();
+        }
+      }
+
+      window.addEventListener("resize", () => {
+        handleViewportChange(false);
       });
 
       window.addEventListener("orientationchange", () => {
         mouse.active = false;
         setTimeout(() => {
-          build();
+          handleViewportChange(true);
         }, 120);
       });
 
