@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magic ASCII Portrait</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #050506;
+      color: #f8fafc;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    #portrait {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Rounded question card beside the portrait */
+    .magic-card {
+      position: fixed;
+      right: clamp(24px, 7vw, 115px);
+      top: 50%;
+      transform: translateY(-50%) scale(0.92);
+      width: min(355px, 90vw);
+      padding: 26px 24px 24px;
+      border-radius: 28px;
+      background: rgba(13, 14, 21, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.72),
+        0 0 35px rgba(251, 191, 36, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 12;
+    }
+
+    .magic-card.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .magic-card.hide {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-50%) scale(0.88);
+    }
+
+    .magic-symbols {
+      font-size: 16px;
+      letter-spacing: 8px;
+      color: #facc15;
+      margin-bottom: 10px;
+      animation: pulseSymbols 2.2s ease-in-out infinite;
+    }
+
+    @keyframes pulseSymbols {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+
+    .magic-title {
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.38;
+      color: #f8fafc;
+      margin-bottom: 20px;
+    }
+
+    .btn-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      min-height: 50px;
+    }
+
+    .magic-btn {
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      padding: 11px 26px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+    }
+
+    #yesBtn {
+      background: linear-gradient(135deg, #22c55e, #10b981);
+      color: #ffffff;
+      border-color: rgba(167, 243, 208, 0.5);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35);
+      z-index: 14;
+    }
+
+    #yesBtn:hover {
+      transform: scale(1.07);
+      box-shadow: 0 10px 30px rgba(16, 185, 129, 0.55);
+    }
+
+    #noBtn {
+      background: rgba(244, 63, 94, 0.18);
+      color: #fda4af;
+      border-color: rgba(251, 113, 133, 0.38);
+      z-index: 18;
+    }
+
+    #noBtn.runaway {
+      position: fixed;
+      margin: 0;
+      z-index: 35;
+      box-shadow: 0 10px 25px rgba(244, 63, 94, 0.28);
+    }
+
+    /* Subtle, natural personal photo option inside the card */
+    .custom-photo-box {
+      margin-top: 16px;
+      padding-top: 13px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .custom-photo-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: rgba(226, 232, 240, 0.85);
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .custom-photo-label:hover {
+      background: rgba(250, 204, 21, 0.12);
+      border-color: rgba(250, 204, 21, 0.35);
+      color: #fef08a;
+    }
+
+    #customPhotoInput {
+      display: none;
+    }
+
+    .custom-photo-status {
+      font-size: 11px;
+      color: rgba(148, 163, 184, 0.85);
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Dismissible popup shown on 3rd attempt to click No */
+    .no-tease-modal {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 5, 10, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 65;
+      padding: 20px;
+    }
+
+    .no-tease-modal.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .no-tease-box {
+      position: relative;
+      width: min(370px, 92vw);
+      padding: 26px 22px 24px;
+      border-radius: 24px;
+      background: rgba(16, 18, 29, 0.96);
+      border: 1px solid rgba(251, 113, 133, 0.38);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.75);
+      text-align: center;
+    }
+
+    .no-tease-close {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f8fafc;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .no-tease-close:hover {
+      background: rgba(244, 63, 94, 0.25);
+    }
+
+    .no-tease-text {
+      margin-top: 8px;
+      font-size: 15.5px;
+      line-height: 1.55;
+      color: #ffe4e6;
+      font-weight: 600;
+    }
+
+    .implode-veil {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(5, 5, 6, 0.15) 0%, #050506 78%);
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.25);
+      transition: opacity 0.7s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 40;
+    }
+
+    .implode-veil.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Large phone portrait rotate prompt (hides automatically once rotated to landscape) */
+    .rotate-prompt {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 99;
+      background: radial-gradient(circle at center, rgba(19, 21, 36, 0.96) 0%, rgba(5, 5, 8, 0.99) 100%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+    }
+
+    .rotate-icon {
+      font-size: 64px;
+      line-height: 1;
+      margin-bottom: 18px;
+      color: #facc15;
+      animation: tiltPhone 2.2s ease-in-out infinite;
+    }
+
+    .rotate-heading {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.3;
+      color: #f8fafc;
+      margin-bottom: 10px;
+    }
+
+    .rotate-subtext {
+      font-size: 15px;
+      line-height: 1.55;
+      color: rgba(226, 232, 240, 0.82);
+      max-width: 320px;
+    }
+
+    @keyframes tiltPhone {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-90deg); }
+    }
+
+    @media (max-width: 900px) and (orientation: portrait) {
+      .rotate-prompt {
+        display: flex;
+      }
+    }
+
+    @media (max-width: 840px) and (orientation: landscape) {
+      .magic-card {
+        right: 20px;
+        top: 50%;
+        transform: translateY(-50%) scale(0.92);
+        width: min(310px, 42vw);
+        padding: 18px 18px 16px;
+      }
+
+      .magic-card.show {
+        transform: translateY(-50%) scale(0.95);
+      }
+
+      .magic-title {
+        font-size: 17px;
+        margin-bottom: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="rotate-prompt" id="rotatePrompt" aria-live="polite">
+    <div class="rotate-icon">📱↻</div>
+    <div class="rotate-heading">Rotate Your Phone</div>
+    <div class="rotate-subtext">Please turn your phone sideways (landscape) for the full desktop experience.</div>
+  </div>
+
+  <img id="portraitSource" src="" alt="" hidden />
+  <canvas id="portrait" aria-label="Animated ASCII Portrait"></canvas>
+
+  <div class="magic-card" id="magicCard">
+    <div class="magic-symbols">✦ ✧ ★ ✧ ✦</div>
+    <div class="magic-title">Do you want to see a magic?</div>
+    <div class="btn-row" id="btnRow">
+      <button class="magic-btn" id="yesBtn">Yes</button>
+      <button class="magic-btn" id="noBtn">No</button>
+    </div>
+
+    <div class="custom-photo-box">
+      <label class="custom-photo-label" for="customPhotoInput">
+        <span>📷 Try your own photo</span>
+      </label>
+      <input type="file" id="customPhotoInput" accept="image/*" />
+      <div class="custom-photo-status" id="customPhotoStatus">I don't have any image of yours; I got this one for the display animation from your friend, but I won't say the name.</div>
+    </div>
+  </div>
+
+  <div class="no-tease-modal" id="noTeaseModal" role="dialog" aria-modal="true">
+    <div class="no-tease-box">
+      <button type="button" class="no-tease-close" id="closeNoTeaseBtn" aria-label="Close popup">&times;</button>
+      <div class="no-tease-text">na na kortacot kn ceri, life e firts time banailam. Dekh ektuu</div>
+    </div>
+  </div>
+
+  <div class="implode-veil" id="implodeVeil"></div>
+
+  <script>
+    const PORTRAIT_SRC = "rojoni.png";
+    const STORY_PAGE_URL = "story.html";
+    const DEFAULT_PORTRAIT_NOTE = "I don't have any image of yours; I got this one for the display animation from your friend, but I won't say the name.";
+
+    const PORTRAIT_SETTINGS = {
+      face: { x: 0.50, y: 0.42, w: 0.18, h: 0.28 },
+      wind: { x: 1, y: -0.2 }
+    };
+
+    (() => {
+      "use strict";
+
+      const RAMP = "  .:-~=+*?!7%8@0";
+      const SCRAMBLE = "!<>-_\/[]{}=+*^?#%@$&01";
+      const FONT = "'Courier New', ui-monospace, Menlo, monospace";
+      const CHAR_ASPECT = 0.6;
+      const CHAR_SIZE = 9.5;
+      // Increased reveal duration by 1 second (1.2s -> 2.2s)
+      const REVEAL_SECONDS = 2.2;
+
+      const portraitSourceEl = document.getElementById("portraitSource");
+      const canvas = document.getElementById("portrait");
+      const ctx = canvas.getContext("2d");
+
+      const magicCard = document.getElementById("magicCard");
+      const btnRow = document.getElementById("btnRow");
+      const yesBtn = document.getElementById("yesBtn");
+      const noBtn = document.getElementById("noBtn");
+      const customPhotoInput = document.getElementById("customPhotoInput");
+      const customPhotoStatus = document.getElementById("customPhotoStatus");
+      const noTeaseModal = document.getElementById("noTeaseModal");
+      const closeNoTeaseBtn = document.getElementById("closeNoTeaseBtn");
+      const implodeVeil = document.getElementById("implodeVeil");
+
+      let settings = Object.assign({}, PORTRAIT_SETTINGS);
+      let image = null;
+      let cells = [];
+      let cols = 0, rows = 0, cellW = 0, cellH = 0, offsetX = 0, offsetY = 0;
+      let stage = { x: 0, y: 0, w: 0, h: 0 };
+      let mouseRadius = 195;
+      let grain = null;
+      let startTime = performance.now();
+      let cardShown = false;
+      let launchingStory = false;
+      let noAttempts = 0;
+
+      const mouse = { x: 0, y: 0, sx: 0, sy: 0, active: false, presence: 0 };
+      const ripples = [];
+      const dust = Array.from({ length: 85 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        s: 0.25 + Math.random() * 0.85,
+        p: Math.random() * Math.PI * 2
+      }));
+
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const smooth = (a, b, x) => {
+        const t = clamp((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+      const hash = (a, b, c = 0) => {
+        const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
+        return s - Math.floor(s);
+      };
+
+      function build() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const W = window.innerWidth, H = window.innerHeight;
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        canvas.style.width = W + "px";
+        canvas.style.height = H + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        stage = { x: 0, y: 0, w: W, h: H };
+        if (!image) return;
+
+        const imgAspect = image.width / image.height;
+        const portraitH = W >= H
+          ? stage.h * (imgAspect > 1 ? 0.94 : 1.02)
+          : Math.min(stage.h * 0.86, (stage.w * 0.94) / imgAspect);
+
+        rows = clamp(Math.round(portraitH / CHAR_SIZE), 44, 125);
+        cols = Math.round((rows * imgAspect) / CHAR_ASPECT);
+        cellH = portraitH / rows;
+        cellW = cellH * CHAR_ASPECT;
+
+        const targetCenterX = W > 680 ? stage.w * 0.36 : stage.w * 0.5;
+        offsetX = targetCenterX - (cols * cellW) * 0.5;
+        offsetY = W >= H ? stage.y + stage.h * 0.04 : stage.y + (stage.h - rows * cellH) * 0.45;
+        mouseRadius = Math.max(135, stage.h * 0.18);
+
+        const off = document.createElement("canvas");
+        off.width = cols;
+        off.height = rows;
+        const octx = off.getContext("2d", { willReadFrequently: true });
+        octx.imageSmoothingQuality = "high";
+        octx.drawImage(image, 0, 0, cols, rows);
+
+        let px;
+        try {
+          px = octx.getImageData(0, 0, cols, rows).data;
+        } catch (err) {
+          showLocalFilePickerNotice(PORTRAIT_SRC);
+          return;
+        }
+
+        const lumAt = (c, r) => {
+          const j = (clamp(r, 0, rows - 1) * cols + clamp(c, 0, cols - 1)) * 4;
+          return (0.299 * px[j] + 0.587 * px[j + 1] + 0.114 * px[j + 2]) / 255;
+        };
+
+        const localMean = (c, r) => {
+          let sum = 0, n = 0;
+          for (let y = r - 2; y <= r + 2; y++) {
+            for (let x = c - 4; x <= c + 4; x++) {
+              sum += lumAt(x, y);
+              n++;
+            }
+          }
+          return sum / n;
+        };
+
+        const face = settings.face || { x: 0.5, y: 0.42, w: 0.18, h: 0.28 };
+        const fcx = face.x * cols, fcy = face.y * rows;
+        cells = [];
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const i = (r * cols + c) * 4;
+            if (px[i + 3] < 20) continue;
+
+            const R = px[i], G = px[i + 1], B = px[i + 2];
+            const base = lumAt(c, r);
+            const detail = base - localMean(c, r);
+            const lum = clamp(base + detail * 1.55, 0, 1);
+
+            const fd = Math.hypot((c - fcx) / (face.w * cols), (r - fcy) / (face.h * rows));
+            const cell = {
+              c,
+              r,
+              R,
+              G,
+              B,
+              lum,
+              body: r / rows,
+              fade: 1,
+              hair: fd > 1 && lum < 0.35 ? clamp((fd - 1) * 1.2, 0, 1) * smooth(fcy - face.h * rows, rows * 0.72, r) : 0,
+              delay: 0.05 + clamp(fd / 3.2, 0, 1) * (REVEAL_SECONDS - 0.85) + hash(c, r) * 0.35,
+              seed: hash(r, c, 7)
+            };
+
+            if (cell.hair) {
+              const strand = Math.floor((c + Math.sin(r * 0.08) * 2.5) / 1.5);
+              cell.sPhase = hash(strand, 1) * Math.PI * 2;
+              cell.sSpeed = 0.65 + hash(strand, 2) * 0.8;
+              cell.strand = strand;
+              cell.windSide = smooth(face.x - 0.05, face.x + 0.3, c / cols);
+              cell.sAmp = hash(strand, 4) > 0.72 ? (0.65 + hash(strand, 3) * 0.9) * (0.35 + 0.65 * cell.windSide) : 0.08;
+            }
+
+            cells.push(cell);
+          }
+        }
+
+        const sorted = cells.map((k) => k.lum).sort((a, b) => a - b);
+        const lo = sorted[Math.floor(sorted.length * 0.02)] || 0;
+        const hi = sorted[Math.floor(sorted.length * 0.98)] || 1;
+        for (const k of cells) {
+          k.lum = clamp((k.lum - lo) / (hi - lo || 1), 0, 1);
+        }
+
+        applyGlyphsAndColors();
+      }
+
+      function applyGlyphsAndColors() {
+        for (const cell of cells) {
+          const { lum, R, G, B } = cell;
+          const n = clamp((lum - 0.04) / 0.92, 0, 1);
+          const ink = 0.24 + 0.76 * Math.pow(n, 0.85);
+          cell.ink = ink;
+          cell.ch = RAMP[clamp(Math.round(ink * (RAMP.length - 1)), 0, RAMP.length - 1)];
+
+          const grey = (R + G + B) / 3;
+          const sat = 1.35;
+          let r = grey + (R - grey) * sat;
+          let g = grey + (G - grey) * sat;
+          let b = grey + (B - grey) * sat;
+          const m = Math.max(r, g, b, 1);
+          const val = 125 + ink * 130;
+          r = clamp((r / m) * val, 0, 255) | 0;
+          g = clamp((g / m) * val, 0, 255) | 0;
+          b = clamp((b / m) * val, 0, 255) | 0;
+          cell.color = `rgb(${r},${g},${b})`;
+        }
+
+        const gCanvas = document.createElement("canvas");
+        gCanvas.width = gCanvas.height = 160;
+        const gctx = gCanvas.getContext("2d");
+        const gImg = gctx.createImageData(160, 160);
+        for (let i = 0; i < gImg.data.length; i += 4) {
+          const v = Math.random() * 255;
+          gImg.data[i] = gImg.data[i + 1] = gImg.data[i + 2] = v;
+          gImg.data[i + 3] = 255;
+        }
+        gctx.putImageData(gImg, 0, 0);
+        grain = ctx.createPattern(gCanvas, "repeat");
+      }
+
+      function createDefaultPortraitDataUrl() {
+        const cnv = document.createElement("canvas");
+        cnv.width = 480;
+        cnv.height = 600;
+        const c = cnv.getContext("2d");
+        c.fillStyle = "#0b0d14";
+        c.fillRect(0, 0, 480, 600);
+        c.fillStyle = "#f1c2a8";
+        c.beginPath();
+        c.arc(240, 230, 95, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#38bdf8";
+        c.fillRect(155, 330, 170, 240);
+        return cnv.toDataURL();
+      }
+
+      function applyLoadedImage(loadedImg) {
+        image = loadedImg;
+        startTime = performance.now();
+        cardShown = false;
+        launchingStory = false;
+        magicCard.classList.remove("show", "hide");
+        implodeVeil.classList.remove("active");
+        build();
+      }
+
+      function showLocalFilePickerNotice(src) {
+        if (window.location.protocol !== "file:" || document.getElementById("localFileNotice")) return;
+
+        const bar = document.createElement("div");
+        bar.id = "localFileNotice";
+        bar.style.cssText =
+          "position:fixed;left:14px;bottom:14px;z-index:50;background:rgba(15,23,42,0.92);" +
+          "color:#fde68a;border:1px solid rgba(250,204,21,0.38);padding:10px 14px;" +
+          "border-radius:12px;font-size:12.5px;max-width:340px;line-height:1.45;backdrop-filter:blur(8px);";
+        bar.innerHTML =
+          `Browser <code>file://</code> mode blocked direct read of <b>${src}</b>. ` +
+          `Pick <b>${src}</b> here to preview now:` +
+          `<input type="file" accept="image/*" style="margin-top:7px;display:block;color:#fff;font-size:12px;cursor:pointer;" />`;
+
+        const picker = bar.querySelector("input");
+        picker.addEventListener("change", (ev) => {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (rEv) => {
+            const pickedImg = new Image();
+            pickedImg.onload = () => {
+              customPhotoStatus.textContent = `Custom: ${file.name}`;
+              applyLoadedImage(pickedImg);
+              bar.remove();
+            };
+            pickedImg.src = rEv.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.body.appendChild(bar);
+      }
+
+      customPhotoInput.addEventListener("change", (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (rEv) => {
+          const uploadedImg = new Image();
+          uploadedImg.onload = () => {
+            const notice = document.getElementById("localFileNotice");
+            if (notice) notice.remove();
+            customPhotoStatus.textContent = `Using: ${file.name}`;
+            applyLoadedImage(uploadedImg);
+          };
+          uploadedImg.src = rEv.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      function loadPortrait(src) {
+        const img = new Image();
+        if (/^https?:\/\//i.test(src)) {
+          img.crossOrigin = "anonymous";
+        }
+
+        img.onload = () => {
+          customPhotoStatus.textContent = DEFAULT_PORTRAIT_NOTE;
+          applyLoadedImage(img);
+        };
+
+        img.onerror = () => {
+          customPhotoStatus.textContent = DEFAULT_PORTRAIT_NOTE;
+          const fallback = new Image();
+          fallback.onload = () => {
+            image = fallback;
+            startTime = performance.now();
+            build();
+          };
+          fallback.src = createDefaultPortraitDataUrl();
+          showLocalFilePickerNotice(src);
+        };
+
+        img.src = src;
+      }
+
+      function dodgeNoButton() {
+        noAttempts++;
+        if (noAttempts === 3) {
+          noTeaseModal.classList.add("show");
+        }
+
+        const rect = noBtn.getBoundingClientRect();
+        const bw = rect.width || 72;
+        const bh = rect.height || 40;
+
+        if (noAttempts < 3) {
+          const rowRect = btnRow.getBoundingClientRect();
+          const dx = (Math.random() - 0.5) * Math.max(40, rowRect.width - bw);
+          const dy = (Math.random() - 0.5) * 44;
+          noBtn.style.transform = `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) rotate(${((Math.random() - 0.5) * 16).toFixed(1)}deg)`;
+        } else {
+          if (!noBtn.classList.contains("runaway")) {
+            noBtn.classList.add("runaway");
+            document.body.appendChild(noBtn);
+          }
+          noBtn.style.transform = "none";
+
+          const pad = 22;
+          const W = window.innerWidth, H = window.innerHeight;
+          const maxX = Math.max(pad, W - bw - pad);
+          const maxY = Math.max(pad, H - bh - pad);
+
+          const yesRect = yesBtn.getBoundingClientRect();
+          let nextX = pad + Math.random() * (maxX - pad);
+          let nextY = pad + Math.random() * (maxY - pad);
+
+          if (Math.hypot(nextX - yesRect.left, nextY - yesRect.top) < 130) {
+            nextX = nextX < W * 0.5 ? Math.min(maxX, nextX + 180) : Math.max(pad, nextX - 180);
+          }
+
+          noBtn.style.left = `${nextX.toFixed(0)}px`;
+          noBtn.style.top = `${nextY.toFixed(0)}px`;
+        }
+      }
+
+      closeNoTeaseBtn.addEventListener("click", () => {
+        noTeaseModal.classList.remove("show");
+      });
+
+      noTeaseModal.addEventListener("click", (e) => {
+        if (e.target === noTeaseModal) {
+          noTeaseModal.classList.remove("show");
+        }
+      });
+
+      noBtn.addEventListener("pointerenter", dodgeNoButton);
+      noBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        dodgeNoButton();
+      });
+      noBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        dodgeNoButton();
+      });
+
+      yesBtn.addEventListener("click", () => {
+        if (launchingStory) return;
+        launchingStory = true;
+
+        noTeaseModal.classList.remove("show");
+        if (noBtn.parentElement === document.body) {
+          noBtn.remove();
+        }
+        magicCard.classList.remove("show");
+        magicCard.classList.add("hide");
+        implodeVeil.classList.add("active");
+
+        setTimeout(() => {
+          window.location.href = STORY_PAGE_URL;
+        }, 420);
+      });
+
+      const bloomCnv = document.createElement("canvas");
+      const bloomCtx = bloomCnv.getContext("2d");
+      function drawBloom(W, H) {
+        const bw = Math.ceil(W / 3), bh = Math.ceil(H / 3);
+        if (bloomCnv.width !== bw || bloomCnv.height !== bh) {
+          bloomCnv.width = bw;
+          bloomCnv.height = bh;
+        }
+        bloomCtx.drawImage(canvas, 0, 0, bw, bh);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.52;
+        ctx.filter = "blur(5px)";
+        ctx.drawImage(bloomCnv, 0, 0, W, H);
+        ctx.restore();
+      }
+
+      function drawDust(t) {
+        const S = stage;
+        ctx.fillStyle = "rgba(255,255,255,0.34)";
+        for (const d of dust) {
+          const x = S.x + ((d.x + t * 0.004 * d.s) % 1) * S.w;
+          const y = S.y + ((d.y - t * 0.006 * d.s + 1) % 1) * S.h + Math.sin(t * 0.5 + d.p) * 8;
+          ctx.fillRect(x, y, d.s * 1.8, d.s * 1.8);
+        }
+      }
+
+      function drawLens(t) {
+        const S = stage, cx = S.x + S.w / 2, cy = S.y + S.h / 2;
+        const vig = ctx.createRadialGradient(cx, cy, S.h * 0.44, cx, cy, S.w * 0.68);
+        vig.addColorStop(0, "rgba(0,0,0,0)");
+        vig.addColorStop(1, "rgba(0,0,0,0.62)");
+        ctx.fillStyle = vig;
+        ctx.fillRect(S.x, S.y, S.w, S.h);
+
+        if (grain) {
+          ctx.save();
+          ctx.globalAlpha = 0.045;
+          ctx.globalCompositeOperation = "overlay";
+          ctx.translate(Math.random() * 160, Math.random() * 160);
+          ctx.fillStyle = grain;
+          ctx.fillRect(S.x - 160, S.y - 160, S.w + 160, S.h + 160);
+          ctx.restore();
+        }
+
+        const fadeIn = 1 - smooth(0, 0.55, t);
+        if (fadeIn > 0) {
+          ctx.fillStyle = `rgba(0,0,0,${fadeIn})`;
+          ctx.fillRect(S.x, S.y, S.w, S.h);
+        }
+      }
+
+      function frame(now) {
+        requestAnimationFrame(frame);
+        const W = window.innerWidth, H = window.innerHeight;
+        const t = (now - startTime) / 1000;
+        const S = stage;
+
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, W, H);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(S.x, S.y, S.w, S.h);
+        ctx.clip();
+        ctx.fillStyle = "#050506";
+        ctx.fillRect(S.x, S.y, S.w, S.h);
+
+        if (!cells.length) {
+          ctx.restore();
+          return;
+        }
+
+        if (t >= REVEAL_SECONDS * 0.9 && !cardShown && !launchingStory) {
+          cardShown = true;
+          magicCard.classList.add("show");
+        }
+
+        mouse.sx += (mouse.x - mouse.sx) * 0.55;
+        mouse.sy += (mouse.y - mouse.sy) * 0.55;
+        mouse.presence += ((mouse.active ? 1 : 0) - mouse.presence) * 0.45;
+
+        drawDust(t);
+
+        const face = settings.face || { x: 0.5, y: 0.42 };
+        const intro = easeOut(t / (REVEAL_SECONDS + 0.6));
+        const fx = offsetX + face.x * cols * cellW;
+        const fy = offsetY + face.y * rows * cellH;
+        const zoom = (1 + (1 - intro) * 0.35) *
+                     (1 + 0.03 * smooth(REVEAL_SECONDS, REVEAL_SECONDS + 4, t) * (0.5 - 0.5 * Math.cos(t * 0.14)));
+        const driftX = Math.sin(t * 0.21) * 5;
+        const driftY = Math.cos(t * 0.17) * 3;
+        const breathe = Math.sin(t * 1.25);
+
+        ctx.save();
+        ctx.translate(fx + driftX, fy + driftY);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-fx, -fy);
+
+        const toWorld = (sx, sy) => [(sx - fx - driftX) / zoom + fx, (sy - fy - driftY) / zoom + fy];
+        const [mx, my] = toWorld(mouse.sx, mouse.sy);
+        const R = mouseRadius / zoom, pres = mouse.presence;
+
+        if (pres > 0.01) {
+          const spot = ctx.createRadialGradient(mx, my, 0, mx, my, R * 1.25);
+          spot.addColorStop(0, `rgba(255,255,255,${0.2 * pres})`);
+          spot.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = spot;
+          ctx.fillRect(mx - R * 1.25, my - R * 1.25, R * 2.5, R * 2.5);
+        }
+
+        const wind = settings.wind || { x: 1, y: -0.2 };
+        const chestX = offsetX + cols * cellW * 0.5;
+
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          if (t - ripples[i].t > 2.2) ripples.splice(i, 1);
+        }
+        const rippleWorld = ripples.map((rp) => {
+          const [wx, wy] = toWorld(rp.x, rp.y);
+          return { x: wx, y: wy, age: t - rp.t };
+        });
+
+        ctx.font = `bold ${cellH * 1.1}px ${FONT}`;
+        ctx.textBaseline = "top";
+        let lastStyle = "";
+        const glowing = [];
+
+        for (const cell of cells) {
+          const p = (t - cell.delay) / 0.55;
+          if (p <= 0) continue;
+
+          let ch = cell.ch, color = cell.color, alpha = cell.fade;
+          if (p < 1) {
+            alpha *= p;
+            ch = SCRAMBLE[(Math.floor(t * 30 + cell.seed * 100)) % SCRAMBLE.length];
+          }
+
+          let x = offsetX + cell.c * cellW;
+          let y = offsetY + cell.r * cellH;
+          let glow = 0;
+
+          const lower = smooth(0.45, 1, cell.body);
+          y -= breathe * 2.5 * lower;
+          x += (x - chestX) * 0.005 * breathe * lower + Math.sin(t * 0.55) * 1.2 * lower;
+
+          if (cell.hair) {
+            const w = cell.hair * cell.sAmp;
+            const sp = cell.sSpeed, ph = cell.sPhase;
+            const gust = Math.pow(0.5 + 0.5 * Math.sin(t * sp + ph - cell.r * 0.09), 2);
+            const flutter = Math.sin(t * sp * 3.1 + cell.r * 0.35 + ph * 2) * 0.25;
+            x += (wind.x * gust * 2.4 + flutter) * w * cellW;
+            y += (wind.y * gust * 2.4) * w * cellH * 0.6;
+          }
+
+          if (pres > 0.01) {
+            const dx = x - mx, dy = y - my, d2 = dx * dx + dy * dy;
+            if (d2 < R * R) {
+              const d = Math.sqrt(d2) || 1;
+              const f = Math.pow(1 - d2 / (R * R), 1.4) * pres;
+              const wave = Math.sin(d * 0.13 - t * 10);
+              const push = wave * f * 8;
+              x += (dx / d) * push;
+              y += (dy / d) * push;
+              glow = Math.max(0.3, wave) * f * 0.9;
+            }
+          }
+
+          for (const rp of rippleWorld) {
+            const radius = rp.age * 480;
+            const rdx = x - rp.x, rdy = y - rp.y, rd = Math.hypot(rdx, rdy);
+            const band = 1 - Math.abs(rd - radius) / 55;
+            if (band > 0) {
+              const k = band * band * (1 - rp.age / 2.2);
+              x += (rdx / (rd || 1)) * k * 11;
+              y += (rdy / (rd || 1)) * k * 11;
+              glow = Math.max(glow, k);
+            }
+          }
+
+          if (p >= 1 && hash(cell.c, cell.r, Math.floor(t * 4)) > 0.996) {
+            glow = Math.max(glow, 0.55);
+          }
+
+          if (ch === " ") continue;
+          if (color + alpha !== lastStyle) {
+            ctx.fillStyle = color;
+            ctx.globalAlpha = alpha;
+            lastStyle = color + alpha;
+          }
+          ctx.fillText(ch, x, y);
+          if (glow > 0.03) glowing.push(ch, x, y, glow * cell.fade);
+        }
+
+        ctx.fillStyle = "#ffffff";
+        for (let i = 0; i < glowing.length; i += 4) {
+          ctx.globalAlpha = Math.min(1, glowing[i + 3] * 0.9);
+          ctx.fillText(glowing[i], glowing[i + 1], glowing[i + 2]);
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+
+        drawBloom(W, H);
+        drawLens(t);
+        ctx.restore();
+      }
+
+      const setMouse = (x, y) => {
+        if (!mouse.active && mouse.presence < 0.05) {
+          mouse.sx = x;
+          mouse.sy = y;
+        }
+        mouse.x = x;
+        mouse.y = y;
+        mouse.active = true;
+      };
+
+      window.addEventListener("pointermove", (e) => setMouse(e.clientX, e.clientY));
+      document.addEventListener("pointerleave", () => { mouse.active = false; });
+      window.addEventListener("blur", () => { mouse.active = false; });
+
+      window.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".magic-card") || e.target.closest("#localFileNotice") || e.target.closest("#noTeaseModal")) return;
+        setMouse(e.clientX, e.clientY);
+        ripples.push({ x: e.clientX, y: e.clientY, t: (performance.now() - startTime) / 1000 });
+      });
+
+      window.addEventListener("resize", () => {
+        build();
+      });
+
+      build();
+      const chosenSrc = (PORTRAIT_SRC || portraitSourceEl.getAttribute("src") || "").trim();
+      loadPortrait(chosenSrc || createDefaultPortraitDataUrl());
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
