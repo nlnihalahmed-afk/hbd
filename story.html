@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Magical Birthday Celebration</title>
   <style>
     * {
@@ -14,10 +14,12 @@
     html, body {
       width: 100%;
       height: 100%;
+      min-height: 100dvh;
       background: #06060c;
       color: #f8fafc;
       overflow: hidden;
       user-select: none;
+      -webkit-tap-highlight-color: transparent;
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
@@ -125,6 +127,66 @@
       background: rgba(255, 255, 255, 0.24);
       border-color: rgba(250, 204, 21, 0.7);
       transform: translateY(-2px) scale(1.04);
+    }
+
+    .mobile-only-note {
+      display: none;
+    }
+
+    /* Compact, perfectly proportioned mobile landscape finale layout */
+    @media (max-width: 950px) and (orientation: landscape) {
+      .finale-overlay {
+        padding:
+          calc(10px + env(safe-area-inset-top, 0px))
+          calc(20px + env(safe-area-inset-right, 0px))
+          calc(10px + env(safe-area-inset-bottom, 0px))
+          calc(20px + env(safe-area-inset-left, 0px));
+        justify-content: center;
+      }
+
+      .finale-crown {
+        font-size: clamp(18px, 5.2dvh, 24px);
+        letter-spacing: 7px;
+        margin-bottom: clamp(4px, 1.2dvh, 8px);
+      }
+
+      .finale-title {
+        font-size: clamp(28px, 11.5dvh, 48px);
+        line-height: 1.05;
+      }
+
+      .finale-name {
+        margin-top: clamp(4px, 1dvh, 8px);
+        font-size: clamp(18px, 6dvh, 26px);
+      }
+
+      .finale-wish {
+        margin-top: clamp(6px, 1.8dvh, 12px);
+        max-width: min(560px, 84vw);
+        font-size: clamp(12px, 3.6dvh, 14.5px);
+        line-height: 1.45;
+      }
+
+      .action-row {
+        margin-top: clamp(10px, 3dvh, 18px);
+        gap: 10px;
+        flex-wrap: nowrap;
+      }
+
+      .story-btn {
+        padding: clamp(7px, 2dvh, 9px) clamp(14px, 2.4vw, 20px);
+        font-size: clamp(11.5px, 3.3dvh, 13px);
+        white-space: nowrap;
+      }
+
+      .mobile-only-note {
+        display: block;
+        margin-top: clamp(6px, 1.8dvh, 10px);
+        font-size: clamp(10.5px, 2.9dvh, 12.5px);
+        line-height: 1.35;
+        color: rgba(253, 230, 138, 0.88);
+        max-width: min(620px, 90vw);
+      }
     }
 
     .rotate-prompt {
@@ -334,6 +396,7 @@
       <button class="story-btn" id="backToStartBtn">← Return</button>
       <button class="story-btn" id="goToSecretMsgBtn">✉ Go to Secret Msg</button>
     </div>
+    <div class="mobile-only-note">যদি এটি তুই মনিটর বা ল্যাপটপে ওপেন করতি, তাহলে আমার দেওয়া ফুল effort তুই feel করতে পারতি।</div>
   </div>
 
   <script>
@@ -433,11 +496,17 @@
       const backToStartBtn = document.getElementById("backToStartBtn");
       const goToSecretMsgBtn = document.getElementById("goToSecretMsgBtn");
 
+      let screenW = 0, screenH = 0;
       let W = 0, H = 0;
+      let stageScale = 1, stageOffsetX = 0, stageOffsetY = 0;
+      let isMobileStage = false;
+      let dpr = 1;
+
       let sTime = 0;
       let lastNow = performance.now();
       let finaleTriggered = false;
       let popperFired = false;
+      let wasLandscape = window.innerWidth > window.innerHeight;
 
       const fairySparkles = [];
       const popperBurst = [];
@@ -471,14 +540,40 @@
       };
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        W = window.innerWidth;
-        H = window.innerHeight;
-        canvas.width = Math.floor(W * dpr);
-        canvas.height = Math.floor(H * dpr);
-        canvas.style.width = W + "px";
-        canvas.style.height = H + "px";
+        const vv = window.visualViewport;
+        screenW = Math.round(vv ? vv.width : window.innerWidth);
+        screenH = Math.round(vv ? vv.height : window.innerHeight);
+
+        isMobileStage = (screenW <= 950 && screenW > screenH) || (screenH < 540 && screenW > screenH);
+
+        // Use full native devicePixelRatio (up to 3x on mobile OLED/Retina) so downscaled stage stays razor-sharp
+        dpr = Math.min(window.devicePixelRatio || 1, isMobileStage ? 3 : 2);
+
+        canvas.width = Math.floor(screenW * dpr);
+        canvas.height = Math.floor(screenH * dpr);
+        canvas.style.width = screenW + "px";
+        canvas.style.height = screenH + "px";
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+
+        if (isMobileStage) {
+          // Crisp 16:9 mobile stage (960x540) gives ~33% larger, thicker strokes & crisper text than 1280x720
+          const REF_W = 960;
+          const REF_H = 540;
+          W = REF_W;
+          H = REF_H;
+          stageScale = Math.min(screenW / REF_W, screenH / REF_H);
+          stageOffsetX = (screenW - REF_W * stageScale) * 0.5;
+          stageOffsetY = (screenH - REF_H * stageScale) * 0.5;
+        } else {
+          // Pristine untouched desktop/laptop behavior
+          W = screenW;
+          H = screenH;
+          stageScale = 1;
+          stageOffsetX = 0;
+          stageOffsetY = 0;
+        }
       }
 
       function resetStory() {
@@ -502,20 +597,21 @@
 
       function drawSpeechBubble(x, y, text, isWhisper = false) {
         ctx.save();
+        const fontSize = isMobileStage ? 16 : 15;
         ctx.font = isWhisper
-          ? "italic 600 15px system-ui, -apple-system, sans-serif"
-          : "600 15px system-ui, -apple-system, sans-serif";
+          ? `italic 600 ${fontSize}px system-ui, -apple-system, sans-serif`
+          : `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
         const padX = 18;
         const textW = ctx.measureText(text).width;
         const bw = textW + padX * 2;
-        const bh = 40;
+        const bh = isMobileStage ? 42 : 40;
 
         const bx = clamp(x - bw * 0.5, 16, W - bw - 16);
-        const by = y - bh;
+        const by = Math.max(14, y - bh);
 
-        ctx.fillStyle = isWhisper ? "rgba(32, 26, 56, 0.95)" : "rgba(18, 22, 36, 0.95)";
-        ctx.strokeStyle = isWhisper ? "rgba(250, 204, 21, 0.7)" : "rgba(255, 255, 255, 0.3)";
-        ctx.lineWidth = 1.6;
+        ctx.fillStyle = isWhisper ? "rgba(32, 26, 56, 0.96)" : "rgba(18, 22, 36, 0.96)";
+        ctx.strokeStyle = isWhisper ? "rgba(250, 204, 21, 0.78)" : "rgba(255, 255, 255, 0.36)";
+        ctx.lineWidth = isMobileStage ? 2 : 1.6;
 
         ctx.beginPath();
         ctx.roundRect(bx, by, bw, bh, 15);
@@ -728,7 +824,6 @@
         ctx.arc(0, -6, 125, 0, Math.PI * 2);
         ctx.fill();
 
-        // Shimmering translucent wings
         const flap = Math.sin(t * 14) * 0.22;
         ctx.save();
         ctx.scale(1 + flap, 1);
@@ -753,7 +848,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Flowing golden-rose hair behind shoulders
         const hairBack = ctx.createLinearGradient(0, -56, 0, 14);
         hairBack.addColorStop(0, "#fde68a");
         hairBack.addColorStop(0.6, "#f5d0fe");
@@ -767,7 +861,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Elegant layered gown
         const gown = ctx.createLinearGradient(0, -18, 0, 48);
         gown.addColorStop(0, "#fbcfe8");
         gown.addColorStop(0.55, "#e879f9");
@@ -782,11 +875,9 @@
         ctx.closePath();
         ctx.fill();
 
-        // Golden waist sash & hem sparkle
         ctx.fillStyle = "#fde047";
         ctx.fillRect(-11, -6, 22, 3.5);
 
-        // Graceful arms
         ctx.strokeStyle = "#fde8dc";
         ctx.lineWidth = 4.5;
         ctx.lineCap = "round";
@@ -797,19 +888,16 @@
         ctx.quadraticCurveTo(26, -18, 36, -28);
         ctx.stroke();
 
-        // Delicate face
         ctx.fillStyle = "#fde8dc";
         ctx.beginPath();
         ctx.arc(0, -35, 14.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Soft side bangs
         ctx.fillStyle = "#fef08a";
         ctx.beginPath();
         ctx.arc(0, -37, 15.2, Math.PI * 1.05, Math.PI * 1.95);
         ctx.fill();
 
-        // Tiny royal tiara
         ctx.fillStyle = "#fde047";
         ctx.beginPath();
         ctx.moveTo(-9, -49);
@@ -820,7 +908,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Expressive eyes, rosy cheeks & gentle smile
         ctx.fillStyle = "#4c1d95";
         ctx.beginPath();
         ctx.arc(-5, -35, 2.1, 0, Math.PI * 2);
@@ -845,7 +932,6 @@
         ctx.arc(0, -31, 3.6, 0.2 * Math.PI, 0.8 * Math.PI);
         ctx.stroke();
 
-        // Glowing magic wand & star
         ctx.strokeStyle = "#fef08a";
         ctx.lineWidth = 2.6;
         ctx.beginPath();
@@ -887,19 +973,19 @@
         ctx.fillRect(0, 0, W, H);
 
         const flagColors = ["#fb7185", "#facc15", "#38bdf8", "#4ade80", "#c084fc", "#fb923c"];
-        const sag = 42 * easeOut(decorProgress);
+        const sag = 34 * easeOut(decorProgress);
         ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(0, 26);
-        ctx.quadraticCurveTo(W * 0.5, 26 + sag * 2, W, 26);
+        ctx.moveTo(0, 22);
+        ctx.quadraticCurveTo(W * 0.5, 22 + sag * 2, W, 22);
         ctx.stroke();
 
         const numFlags = Math.max(10, Math.floor(W / 68));
         for (let i = 1; i < numFlags; i++) {
           const u = i / numFlags;
           const fx = u * W;
-          const fy = 26 + 4 * u * (1 - u) * sag;
+          const fy = 22 + 4 * u * (1 - u) * sag;
           ctx.fillStyle = flagColors[i % flagColors.length];
           ctx.beginPath();
           ctx.moveTo(fx - 12, fy);
@@ -1074,17 +1160,22 @@
         sTime += dt;
 
         ctx.fillStyle = "#06060c";
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, screenW, screenH);
 
         for (const st of ambientStars) {
           const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(sTime * 2.2 + st.p));
           ctx.fillStyle = `rgba(255, 250, 220, ${(twinkle * 0.55).toFixed(2)})`;
           ctx.beginPath();
-          ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
+          ctx.arc(st.x * screenW, st.y * screenH, st.r, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        const charScale = W < 700 ? 0.84 : 1.06;
+        ctx.save();
+        ctx.translate(stageOffsetX, stageOffsetY);
+        ctx.scale(stageScale, stageScale);
+
+        // Slightly more prominent character scale in 960x540 mobile stage for crisp silhouette & details
+        const charScale = isMobileStage ? 0.96 : (W < 700 ? 0.84 : 1.06);
         const groundY = H * 0.64;
 
         // SCENE 1 (0s -> 15.5s)
@@ -1373,9 +1464,28 @@
           ctx.fillRect(-cf.w * 0.5, -cf.h * 0.5, cf.w, cf.h);
           ctx.restore();
         }
+
+        ctx.restore();
       }
 
-      window.addEventListener("resize", resize);
+      function handleOrientationOrResize() {
+        const nowLandscape = window.innerWidth > window.innerHeight;
+        const flippedToLandscape = nowLandscape && !wasLandscape && window.innerWidth <= 950;
+        wasLandscape = nowLandscape;
+        resize();
+        if (flippedToLandscape) {
+          resetStory();
+        }
+      }
+
+      window.addEventListener("resize", handleOrientationOrResize);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", resize);
+      }
+      window.addEventListener("orientationchange", () => {
+        setTimeout(handleOrientationOrResize, 120);
+      });
+
       resize();
       requestAnimationFrame(frame);
     })();
