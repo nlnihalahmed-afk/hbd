@@ -892,5 +892,30 @@
             }
         }
     </script>
+    <script>
+    (function () {
+      const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwC864d9PgdhEvr7jtydQrDjSg-zoRiBcM6L9u40oDl2pleq7WPB0OkO9o0oNltot4Y/exec";
+      const params = new URLSearchParams(window.location.search);
+      const source = params.get("utm_source") || "direct";
+      const page = window.location.pathname;
+      const referrer = document.referrer || "none";
+    
+      // একই সেশনে বারবার রিফ্রেশ করলে স্প্যাম এড়াতে চেক
+      const visitKey = "tg_notified_" + page + "_" + source;
+      if (sessionStorage.getItem(visitKey)) return;
+      sessionStorage.setItem(visitKey, "1");
+    
+      fetch(WEB_APP_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          source: source,
+          page: page,
+          referrer: referrer
+        })
+      }).catch(function () {});
+    })();
+</script>
 </body>
 </html>
